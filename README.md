@@ -77,7 +77,6 @@ routes/
 ### 1. Clone dan instal dependensi
 
 ```bash
-cd /mnt/09427C8A6F261AE2/Joki/project-web-service-juni/e-commrce
 composer install
 cp .env.example .env
 php artisan key:generate
