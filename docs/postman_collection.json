@@ -1,0 +1,256 @@
+{
+  "info": {
+    "name": "Sulapa API v1",
+    "description": "Koleksi Postman untuk REST API Sulapa — kopi Toraja dan integrasi pengiriman Logistic Cepat.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_postman_id": "sulapa-api-v1"
+  },
+  "item": [
+    {
+      "name": "Autentikasi",
+      "item": [
+        {
+          "name": "Terbitkan token",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@sulapa.id\",\n  \"password\": \"password\",\n  \"device_name\": \"postman\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/auth/token", "host": ["{{baseUrl}}"], "path": ["auth", "token"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (responseCode === 201) {",
+                  "  pm.collectionVariables.set('token', pm.response.json().data.token);",
+                  "  console.log('Token disimpan:', pm.collectionVariables.get('token'));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Katalog",
+      "item": [
+        {
+          "name": "Daftar produk",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/products?per_page=50", "host": ["{{baseUrl}}"], "path": ["products"], "query": [{ "key": "per_page", "value": "50" }] }
+          }
+        },
+        {
+          "name": "Detail produk",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/products/toraja-sesean", "host": ["{{baseUrl}}"], "path": ["products", "toraja-sesean"] }
+          }
+        },
+        {
+          "name": "Daftar kategori",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/categories", "host": ["{{baseUrl}}"], "path": ["categories"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ongkos kirim",
+      "item": [
+        {
+          "name": "Tarif pengiriman",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/shipping/rates?weight_grams=500", "host": ["{{baseUrl}}"], "path": ["shipping", "rates"], "query": [{ "key": "weight_grams", "value": "500" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pesanan",
+      "item": [
+        {
+          "name": "Daftar pesanan",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}" }] },
+            "url": { "raw": "{{baseUrl}}/orders", "host": ["{{baseUrl}}"], "path": ["orders"] }
+          }
+        },
+        {
+          "name": "Buat pesanan",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}" }] },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipient_name\": \"Hijrawati\",\n  \"recipient_phone\": \"081234567890\",\n  \"address\": \"Jl. Sawerigading 18\",\n  \"city\": \"Makassar\",\n  \"postal_code\": \"90111\",\n  \"courier_service\": \"REG\",\n  \"payment_method\": \"transfer\",\n  \"notes\": null,\n  \"items\": [\n    { \"product_id\": 1, \"quantity\": 2 }\n  ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/orders", "host": ["{{baseUrl}}"], "path": ["orders"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (responseCode === 201) {",
+                  "  pm.collectionVariables.set('orderId', pm.response.json().data.id);",
+                  "  console.log('Order ID:', pm.collectionVariables.get('orderId'));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detail pesanan",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}" }] },
+            "url": { "raw": "{{baseUrl}}/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}"] }
+          }
+        },
+        {
+          "name": "Bayar pesanan",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}" }] },
+            "url": { "raw": "{{baseUrl}}/orders/{{orderId}}/pay", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}", "pay"] }
+          }
+        },
+        {
+          "name": "Batalkan pesanan",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}" }] },
+            "url": { "raw": "{{baseUrl}}/orders/{{orderId}}/cancel", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}", "cancel"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pengiriman",
+      "item": [
+        {
+          "name": "Daftar pengiriman",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}" }] },
+            "url": { "raw": "{{baseUrl}}/shipments", "host": ["{{baseUrl}}"], "path": ["shipments"] }
+          }
+        },
+        {
+          "name": "Buat permintaan pengiriman",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}" }] },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "order-{{orderId}}-{{$guid}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": {{orderId}}\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/shipments", "host": ["{{baseUrl}}"], "path": ["shipments"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (responseCode === 201 || responseCode === 200) {",
+                  "  pm.collectionVariables.set('awb', pm.response.json().data.tracking_number);",
+                  "  console.log('AWB:', pm.collectionVariables.get('awb'));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detail pengiriman",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}" }] },
+            "url": { "raw": "{{baseUrl}}/shipments/{{awb}}", "host": ["{{baseUrl}}"], "path": ["shipments", "{{awb}"] } }
+          }
+        },
+        {
+          "name": "Simulasi scan kurir",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}" }] },
+            "url": { "raw": "{{baseUrl}}/shipments/{{awb}}/simulate-scan", "host": ["{{baseUrl}}"], "path": ["shipments", "{{awb}}", "simulate-scan"] }
+          }
+        },
+        {
+          "name": "Batalkan pengiriman",
+          "request": {
+            "method": "PATCH",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}" }] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Dibatalkan dari Postman\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/shipments/{{awb}}/cancel", "host": ["{{baseUrl}}"], "path": ["shipments", "{{awb}}", "cancel"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pelacakan publik",
+      "item": [
+        {
+          "name": "Lacak resi",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/tracking/{{awb}}", "host": ["{{baseUrl}}"], "path": ["tracking", "{{awb}"] } }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhook",
+      "item": [
+        {
+          "name": "Kirim webhook status",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Signature", "value": "sha256={{signature}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tracking_number\": \"{{awb}}\",\n  \"status\": \"DELIVERED\",\n  \"location\": \"Makassar\",\n  \"description\": \"Paket diterima oleh penerima.\",\n  \"occurred_at\": \"2026-12-17T10:00:00+08:00\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/webhooks/shipping-status", "host": ["{{baseUrl}}"], "path": ["webhooks", "shipping-status"] }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "orderId", "value": "" },
+    { "key": "awb", "value": "" },
+    { "key": "signature", "value": "" }
+  ]
+}

@@ -1,0 +1,543 @@
+openapi: 3.1.1
+info:
+  title: Sulapa API
+  version: 1.0.0
+  description: |
+    REST API untuk toko kopi Sulapa dan integrasi layanan pengiriman Logistic Cepat.
+
+    Semua endpoint memakai JSON. Autentikasi menggunakan Sanctum personal access token
+    (Bearer token) yang diterbitkan melalui `POST /auth/token`.
+  contact:
+    name: Sulapa, Palopo
+    email: admin@sulapa.id
+servers:
+  - url: http://127.0.0.1:8000/api/v1
+    description: Development server (localhost)
+paths:
+  /auth/token:
+    post:
+      summary: Terbitkan Bearer token Sanctum
+      tags: [Autentikasi]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                device_name:
+                  type: string
+      responses:
+        '201':
+          description: Token diterbitkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      token:
+                        type: string
+                      token_type:
+                        type: string
+                      user:
+                        type: object
+        '422':
+          description: Validasi gagal
+        '429':
+          description: Rate limit
+
+  /products:
+    get:
+      summary: Daftar produk dengan filter, sorting, pagination
+      tags: [Katalog]
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+          description: Kata kunci pencarian
+        - in: query
+          name: category
+          schema: { type: string }
+          description: Filter slug kategori
+        - in: query
+          name: sort
+          schema: { type: string, enum: [newest, price_asc, price_desc, name] }
+          description: Urutan produk
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 50, default: 12 }
+      responses:
+        '200':
+          description: Daftar produk
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProductResource'
+                  links: { type: object }
+                  meta: { type: object }
+
+  /products/{slug}:
+    get:
+      summary: Detail satu produk
+      tags: [Katalog]
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Detail produk
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ProductResource'
+        '404':
+          description: Produk tidak ditemukan
+
+  /categories:
+    get:
+      summary: Daftar kategori dan jumlah produk
+      tags: [Katalog]
+      responses:
+        '200':
+          description: Daftar kategori
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        slug: { type: string }
+                        products_count: { type: integer }
+
+  /shipping/rates:
+    get:
+      summary: Simulasi tarif REG/EXP berdasarkan berat
+      tags: [Ongkos kirim]
+      parameters:
+        - in: query
+          name: weight_grams
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 50000 }
+      responses:
+        '200':
+          description: Tarif pengiriman
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ShippingRate'
+                  meta:
+                    type: object
+                    properties:
+                      weight_grams: { type: integer }
+                      currency: { type: string }
+        '422':
+          description: Validasi gagal
+
+  /orders:
+    get:
+      summary: Daftar pesanan (pemilik atau semua untuk admin)
+      tags: [Pesanan]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, paid, shipped, delivered, cancelled] }
+        - in: query
+          name: q
+          schema: { type: string }
+      responses:
+        '200':
+          description: Daftar pesanan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrderResource'
+        '401':
+          description: Tidak terautentikasi
+
+    post:
+      summary: Membuat pesanan dari item keranjang
+      tags: [Pesanan]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipient_name, recipient_phone, address, city, postal_code, courier_service, payment_method, items]
+              properties:
+                recipient_name: { type: string }
+                recipient_phone: { type: string }
+                address: { type: string }
+                city: { type: string }
+                postal_code: { type: string, pattern: '^[0-9]{5}$' }
+                courier_service: { type: string, enum: [REG, EXP] }
+                payment_method: { type: string, enum: [transfer, cod] }
+                notes: { type: string }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [product_id, quantity]
+                    properties:
+                      product_id: { type: integer }
+                      quantity: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: Pesanan dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrderResource'
+        '401':
+          description: Tidak terautentikasi
+        '422':
+          description: Validasi gagal
+
+  /orders/{id}:
+    get:
+      summary: Detail pesanan (pemilik atau admin)
+      tags: [Pesanan]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Detail pesanan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrderResource'
+        '403':
+          description: Bukan pemilik data
+        '404':
+          description: Pesanan tidak ditemukan
+
+  /orders/{id}/pay:
+    post:
+      summary: Simulasi pembayaran pesanan pending
+      tags: [Pesanan]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Pesanan dibayar
+        '409':
+          description: Tidak dapat dibayar
+
+  /orders/{id}/cancel:
+    post:
+      summary: Membatalkan pesanan sebelum dikirim
+      tags: [Pesanan]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Pesanan dibatalkan
+        '409':
+          description: Tidak dapat dibatalkan
+
+  /shipments:
+    get:
+      summary: Daftar pengiriman sesuai hak akses
+      tags: [Pengiriman]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar pengiriman
+
+    post:
+      summary: Membuat permintaan pengiriman (idempoten)
+      tags: [Pengiriman]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id]
+              properties:
+                order_id: { type: integer }
+      responses:
+        '201':
+          description: Permintaan pengiriman dibuat
+        '200':
+          description: Permintaan sudah ada (idempoten)
+        '401':
+          description: Tidak terautentikasi
+        '403':
+          description: Bukan admin
+        '409':
+          description: Bentrok transaksi
+        '422':
+          description: Validasi gagal
+
+  /shipments/{awb}:
+    get:
+      summary: Detail pengiriman dan riwayat status
+      tags: [Pengiriman]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: awb
+          required: true
+          schema: { type: string, pattern: '^LGC[0-9]{10}ID$' }
+      responses:
+        '200':
+          description: Detail pengiriman
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ShipmentResource'
+        '403':
+          description: Tidak dapat mengakses
+        '404':
+          description: Resi tidak ditemukan
+
+  /shipments/{awb}/tracks:
+    get:
+      summary: Riwayat pergerakan paket
+      tags: [Pengiriman]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: awb
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Riwayat pergerakan
+
+  /shipments/{awb}/cancel:
+    patch:
+      summary: Membatalkan selama status REQUESTED
+      tags: [Pengiriman]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: awb
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Pengiriman dibatalkan
+        '409':
+          description: Tidak dapat dibatalkan
+
+  /shipments/{awb}/simulate-scan:
+    post:
+      summary: Simulasi scan kurir dan kirim webhook bertanda tangan
+      tags: [Pengiriman]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: awb
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Status diperbarui
+        '409':
+          description: Status tidak dapat diubah
+
+  /tracking/{awb}:
+    get:
+      summary: Status paket tanpa membuka data pribadi lengkap
+      tags: [Pelacakan publik]
+      parameters:
+        - in: path
+          name: awb
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Status paket
+        '404':
+          description: Resi tidak ditemukan
+
+  /webhooks/shipping-status:
+    post:
+      summary: Callback kurir dengan HMAC-SHA256
+      tags: [Webhook]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tracking_number, status]
+              properties:
+                tracking_number: { type: string }
+                status: { type: string }
+                location: { type: string }
+                description: { type: string }
+                occurred_at: { type: string, format: date-time }
+      headers:
+        X-Signature:
+          required: true
+          schema: { type: string }
+          description: HMAC-SHA256 signature, format: sha256=<hex>
+      responses:
+        '200':
+          description: Status diperbarui atau duplikat
+        '401':
+          description: Tanda tangan tidak valid
+        '404':
+          description: Resi tidak ditemukan
+        '409':
+          description: Status tidak dapat diubah
+        '422':
+          description: Payload tidak valid
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Sanctum personal access token
+
+  schemas:
+    ProductResource:
+      type: object
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        name: { type: string }
+        sku: { type: string }
+        description: { type: string }
+        origin: { type: string }
+        roast: { type: string }
+        notes: { type: string }
+        price: { type: integer }
+        weight_grams: { type: integer }
+        stock: { type: integer }
+        tone: { type: string }
+        category:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            slug: { type: string }
+
+    OrderResource:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        status: { type: string }
+        status_label: { type: string }
+        payment_method: { type: string }
+        subtotal: { type: integer }
+        shipping_cost: { type: integer }
+        total: { type: integer }
+        recipient_name: { type: string }
+        recipient_phone: { type: string }
+        city: { type: string }
+        postal_code: { type: string }
+        courier_service: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              product_name: { type: string }
+              quantity: { type: integer }
+              unit_price: { type: integer }
+              line_total: { type: integer }
+
+    ShippingRate:
+      type: object
+      properties:
+        code: { type: string }
+        label: { type: string }
+        eta: { type: string }
+        cost: { type: integer }
+        currency: { type: string }
+
+    ShipmentResource:
+      type: object
+      properties:
+        tracking_number: { type: string }
+        status: { type: string }
+        status_label: { type: string }
+        service_code: { type: string }
+        shipping_cost: { type: integer }
+        weight_grams: { type: integer }
+        requested_at: { type: string, format: date-time }
+        delivered_at: { type: string, format: date-time }
+        order:
+          type: object
+          properties:
+            id: { type: integer }
+            code: { type: string }
+            recipient_name: { type: string }
+            city: { type: string }

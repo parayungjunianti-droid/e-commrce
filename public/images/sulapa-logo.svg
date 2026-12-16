@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 208 48" width="208" height="48" role="img" aria-label="Sulapa">
+  <g transform="translate(2 4) scale(0.8333)">
+    <path d="M24 4 44 24 24 44 4 24Z" fill="none" stroke="#A34A22" stroke-width="2.4" stroke-linejoin="round"/>
+    <circle cx="24" cy="24" r="10.5" fill="#221D18"/>
+    <path d="M24 13.8C20 17.8 28 19.2 24 23.6C20 28 28 29.4 24 33.4" fill="none" stroke="#F5F1E8" stroke-width="2.1" stroke-linecap="round"/>
+  </g>
+  <text x="56" y="35" font-family="Fraunces, Georgia, 'Times New Roman', serif" font-size="33" font-weight="500" letter-spacing="-1.2" fill="#221D18">sulapa</text>
+</svg>
